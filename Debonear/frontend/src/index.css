@@ -485,14 +485,17 @@ html, body {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   -webkit-overflow-scrolling: touch;
+  min-height: 100dvh;
 }
 
 button, a, input, select, textarea {
   touch-action: manipulation;
 }
 
+/* iOS Safari Hardware Layer Promotion for 60-120 FPS Fluid Momentum Scrolling */
 .overflow-y-auto, .overflow-x-auto, main, [class*="overflow-"] {
   -webkit-overflow-scrolling: touch;
+  transform: translateZ(0);
 }
 
 
