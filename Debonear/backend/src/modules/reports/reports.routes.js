@@ -17,6 +17,7 @@ const branchQuery = z.object({ branchId: z.string().optional() });
 // ── /dashboard ───────────────────────────────────────────────────────────────
 export const dashboardRoutes = Router();
 dashboardRoutes.use(authenticate);
+dashboardRoutes.get('/notifications', authorize('SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT', 'STAFF'), validate(branchQuery, 'query'), send((req) => d.dashboardNotifications(req.user, req.query)));
 dashboardRoutes.get('/super-admin', authorize('SUPER_ADMIN'), validate(branchQuery, 'query'), send((req) => d.superAdminDashboard(req.user, req.query)));
 dashboardRoutes.get('/admin', authorize('SUPER_ADMIN', 'ADMIN'), validate(branchQuery, 'query'), send((req) => d.adminDashboard(req.user, req.query)));
 dashboardRoutes.get('/accountant', authorize('SUPER_ADMIN', 'ADMIN', 'ACCOUNTANT'), validate(branchQuery, 'query'), send((req) => d.accountantDashboard(req.user, req.query)));

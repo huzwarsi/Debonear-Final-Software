@@ -375,6 +375,7 @@ export interface SalonServiceContract {
   getAdminDashboardData(branchId: string): Promise<AdminDashboardData>;
   getAccountantDashboardData(branchId: string, accountantUserId: string): Promise<AccountantDashboardData>;
   getStaffDashboardData(staffId: string, branchId: string): Promise<StaffDashboardData>;
+  getNotifications(branchId?: string): Promise<{ pendingActions: any[] }>;
 
   // --- PHASE 2B: SERVICES, PACKAGES, TAX & PAYMENT ACCOUNTS ---
   getServices(branchId: string | 'ALL'): Promise<ServiceItem[]>;

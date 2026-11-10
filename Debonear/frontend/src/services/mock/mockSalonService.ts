@@ -1614,6 +1614,10 @@ class MockSalonService implements SalonServiceContract {
     };
   }
 
+  async getNotifications(branchId?: string): Promise<{ pendingActions: any[] }> {
+    return { pendingActions: [] };
+  }
+
   async getAdminDashboardData(branchId: string): Promise<AdminDashboardData> {
     await new Promise((resolve) => setTimeout(resolve, 50));
     const store = mockStorage.getStore();

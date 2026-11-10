@@ -125,6 +125,10 @@ const recentInvoices = async (where, take = 5) =>
   (await prisma.invoice.findMany({ where, include: invoiceInclude, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], take })).map(toInvoiceDTO);
 
 const computeRevenueTrend = async (scope) => {
+  const cacheKey = `trend_${JSON.stringify(scope)}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
+
   const now = new Date();
   const months = [];
   for (let i = 5; i >= 0; i--) {
@@ -134,30 +138,63 @@ const computeRevenueTrend = async (scope) => {
     months.push({
       start,
       end,
+      startDay: dateOnly(ymd(start)),
+      endDay: dateOnly(ymd(end)),
       label: d.toLocaleString('en-US', { month: 'short' }),
     });
   }
 
   const results = await Promise.all(
     months.map(async (m) => {
-      const [expenseEvents, collections, staffPayments] = await Promise.all([
-        prisma.expense.findMany({ where: { ...scope, status: { in: ['POSTED', 'REVERSED'] }, expenseDate: { gte: m.start, lte: m.end } },
-          select: { amount: true, isReversalRecord: true } }),
-        loadCollectionEvents(scope, ymd(m.start), ymd(m.end)),
-        loadStaffPayments(scope, ymd(m.end)),
+      const [paymentsAgg, refundsAgg, expensesAgg, reversalsAgg, salaryAgg, commAgg] = await Promise.all([
+        prisma.invoicePayment.aggregate({
+          where: { ...scope, date: { gte: m.startDay, lte: m.endDay } },
+          _sum: { amount: true, tipAmountAllocated: true },
+        }),
+        prisma.invoiceRefund.aggregate({
+          where: { invoice: scope, refundDate: { gte: m.startDay, lte: m.endDay } },
+          _sum: { netReversed: true, taxReversed: true, tipReversed: true, cashOut: true },
+        }),
+        prisma.expense.aggregate({
+          where: { ...scope, status: { in: ['POSTED', 'REVERSED'] }, isReversalRecord: false, expenseDate: { gte: m.start, lte: m.end } },
+          _sum: { amount: true },
+        }),
+        prisma.expense.aggregate({
+          where: { ...scope, isReversalRecord: true, expenseDate: { gte: m.start, lte: m.end } },
+          _sum: { amount: true },
+        }),
+        prisma.payrollPayment.aggregate({
+          where: { ...scope, paidAt: { gte: m.start, lte: m.end }, status: 'COMPLETED' },
+          _sum: { amount: true },
+        }),
+        prisma.commissionPayment.aggregate({
+          where: { ...scope, paidAt: { gte: m.start, lte: m.end }, status: 'COMPLETED' },
+          _sum: { amount: true },
+        }),
       ]);
-      const paidStaff = [...staffPayments.salary, ...staffPayments.commission].filter(p => p.date >= ymd(m.start) && p.date <= ymd(m.end))
-        .reduce((sum, p) => sum.plus(p.signedAmount), toDec(0));
-      const paidExpenses = expenseEvents.reduce((sum, e) => sum.plus(toDec(e.amount).times(e.isReversalRecord ? -1 : 1)), paidStaff);
+
+      const grossCollected = toDec(paymentsAgg._sum?.amount ?? 0);
+      const tipsCollected = toDec(paymentsAgg._sum?.tipAmountAllocated ?? 0);
+      const refundsPaid = toDec(refundsAgg._sum?.cashOut ?? 0);
+      const actualCollections = grossCollected.minus(refundsPaid);
+
+      const netRevRefund = toDec(refundsAgg._sum?.netReversed ?? 0);
+      const collectedRevenue = actualCollections.minus(tipsCollected).minus(netRevRefund);
+
+      const baseExpenses = toDec(expensesAgg._sum?.amount ?? 0).minus(toDec(reversalsAgg._sum?.amount ?? 0));
+      const staffExpenses = toDec(salaryAgg._sum?.amount ?? 0).plus(toDec(commAgg._sum?.amount ?? 0));
+      const totalExpenses = baseExpenses.plus(staffExpenses);
+
       return {
         label: m.label,
-        revenue: collectionTotals(collections).collectedRevenue,
-        expenses: n(paidExpenses),
-        collections: collectionTotals(collections).actualCollections,
+        revenue: n(collectedRevenue),
+        expenses: n(totalExpenses),
+        collections: n(actualCollections),
       };
     })
   );
 
+  setCached(cacheKey, results);
   return results;
 };
 
@@ -515,3 +552,86 @@ export const staffDashboard = async (actor) => {
     })),
   };
 };
+
+// ═══ LIGHTWEIGHT NOTIFICATIONS (Header / Global Bell) ═════════════════════════
+
+export const dashboardNotifications = async (actor, { branchId } = {}) => {
+  let targetBranchId;
+  if (actor.role === 'SUPER_ADMIN') {
+    targetBranchId = branchId && branchId !== 'ALL' ? branchId : null;
+  } else if (actor.role === 'ADMIN') {
+    const branch = await loadBranch(actor, branchId);
+    targetBranchId = branch.id;
+  } else if (actor.role === 'STAFF') {
+    targetBranchId = actor.branchId;
+  } else {
+    targetBranchId = resolveReadBranch(actor, branchId);
+  }
+
+  const scope = targetBranchId ? { branchId: targetBranchId } : {};
+  const date = await getBusinessDate();
+  const todayDateOnly = dateOnly(date);
+  const sevenDaysAheadDate = dateOnly(addDays(date, 7));
+
+  const [upcomingAppointments, pending, unpaid] = await Promise.all([
+    prisma.appointment.findMany({
+      where: {
+        ...scope,
+        status: { in: ['CONFIRMED', 'PENDING'] },
+        date: { gte: todayDateOnly, lte: sevenDaysAheadDate },
+      },
+      orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+      take: 15,
+    }),
+    prisma.settlement.findMany({
+      where: { ...scope, status: 'SUBMITTED' },
+      select: { id: true, submittedByName: true, handoverAmount: true },
+    }),
+    prisma.invoice.count({
+      where: { ...scope, lifecycle: { not: 'VOIDED' }, status: { in: ['UNPAID', 'PARTIAL'] } },
+    }),
+  ]);
+
+  const appointmentAlerts = upcomingAppointments.map((a) => {
+    const diffMs = new Date(a.date).getTime() - todayDateOnly.getTime();
+    const diffDays = Math.max(0, Math.round(diffMs / 86400000));
+    const dayLabel = diffDays === 0 ? 'Today' : diffDays === 1 ? 'Tomorrow' : `in ${diffDays} days`;
+    const appDateStr = new Date(a.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    return {
+      id: `appointment-${a.id}`,
+      type: 'BOOKING_REMINDER',
+      title: `Upcoming Appointment (${dayLabel})`,
+      description: `${a.clientName} · ${a.appointmentNumber} scheduled on ${appDateStr} at ${a.startTime}. Price: ${pkr(a.price)}.`,
+      urgency: diffDays <= 2 ? 'high' : 'medium',
+      href: `/operations/appointments?date=${new Date(a.date).toISOString().slice(0, 10)}`,
+      daysRemaining: diffDays,
+      isBookingAlert: true,
+      bookingNumber: a.appointmentNumber,
+    };
+  });
+
+  const pendingActions = [
+    ...appointmentAlerts,
+    ...(pending.length ? [{
+      id: 'pa-settlement',
+      title: 'Pending Cash Settlement',
+      description: pending.length === 1
+        ? `${pending[0].submittedByName} submitted ${pkr(n(pending[0].handoverAmount))} for safe transfer.`
+        : `${pending.length} settlements awaiting verification.`,
+      count: pending.length,
+      urgency: 'high',
+      href: '/accounts/account-settlement',
+    }] : []),
+    ...(unpaid ? [{
+      id: 'pa-unpaid',
+      title: 'Outstanding Client Invoices',
+      description: `${unpaid} invoice(s) awaiting payment collection.`,
+      count: unpaid,
+      urgency: 'medium',
+      href: '/reports/unpaid-invoices',
+    }] : []),
+  ];
+
+  return { pendingActions };
+};
+

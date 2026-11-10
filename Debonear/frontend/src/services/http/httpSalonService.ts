@@ -459,6 +459,7 @@ const liveMethods: SalonServiceContract = {
   getAdminDashboardData: (branchId) => api.get('/dashboard/admin', branchQuery(branchId)),
   getAccountantDashboardData: (branchId) => api.get('/dashboard/accountant', branchQuery(branchId)),
   getStaffDashboardData: () => api.get('/dashboard/staff'),
+  getNotifications: (branchId) => api.get('/dashboard/notifications', branchQuery(branchId)),
 
   // ── Step 20–21 · Reports ───────────────────────────────────────────────────
   getAppointmentReport: (branchId, startDate, endDate, filters) =>
