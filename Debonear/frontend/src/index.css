@@ -492,10 +492,9 @@ button, a, input, select, textarea {
   touch-action: manipulation;
 }
 
-/* iOS Safari Hardware Layer Promotion for 60-120 FPS Fluid Momentum Scrolling */
-.overflow-y-auto, .overflow-x-auto, main, [class*="overflow-"] {
+/* iOS Safari Fluid Momentum Scrolling - strictly without transform: translateZ(0) to prevent breaking position: fixed/sticky viewports */
+.overflow-y-auto, .overflow-x-auto, main {
   -webkit-overflow-scrolling: touch;
-  transform: translateZ(0);
 }
 
 

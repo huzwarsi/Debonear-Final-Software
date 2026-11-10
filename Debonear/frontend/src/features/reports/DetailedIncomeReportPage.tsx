@@ -84,7 +84,7 @@ export const DetailedIncomeReportPage: React.FC = () => {
 
   const businessDate = demoDate || new Date().toISOString().slice(0, 10);
   const defaultRange = resolvePreset('TODAY', businessDate) || {
-    from: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10),
+    from: businessDate,
     to: businessDate,
   };
 

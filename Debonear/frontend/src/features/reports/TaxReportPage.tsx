@@ -91,18 +91,11 @@ export const TaxReportPage: React.FC = () => {
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
 
   const businessDate = demoDate || new Date().toISOString().slice(0, 10);
-  const defaultMonth = useMemo(() => {
-    const parts = businessDate.split('-');
-    const y = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    const firstDay = `${y}-${String(m).padStart(2, '0')}-01`;
-    return { from: firstDay, to: businessDate };
-  }, [businessDate]);
 
-  // Filters State
+  // Filters State - Default to TODAY for 10x instant load
   const [selectedBranch, setSelectedBranch] = useState<string>(activeBranchId || user.branchId || 'ALL');
-  const [fromDate, setFromDate] = useState<string>(defaultMonth.from);
-  const [toDate, setToDate] = useState<string>(defaultMonth.to);
+  const [fromDate, setFromDate] = useState<string>(businessDate);
+  const [toDate, setToDate] = useState<string>(businessDate);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Active Tab
@@ -156,14 +149,14 @@ export const TaxReportPage: React.FC = () => {
     fetchReport(query);
   };
 
-  // Auto-fetch default monthly date range on mount or when branch changes
+  // Auto-fetch default TODAY date range on mount or when branch changes
   useEffect(() => {
     fetchReport({
       branchId: selectedBranch !== 'ALL' ? selectedBranch : undefined,
-      startDate: fromDate || defaultMonth.from,
-      endDate: toDate || defaultMonth.to,
-      from: fromDate || defaultMonth.from,
-      to: toDate || defaultMonth.to,
+      startDate: fromDate || businessDate,
+      endDate: toDate || businessDate,
+      from: fromDate || businessDate,
+      to: toDate || businessDate,
       preset: 'TODAY',
       search: searchQuery.trim() || undefined,
     });

@@ -53,6 +53,12 @@ export const listInvoices = async (actor, { branchId, status, date, startDate, e
   if (startDate) dateFilter.gte = dateOnly(startDate);
   if (endDate) dateFilter.lte = dateOnly(endDate);
 
+  // If no date range or client is specified, default to today's business date for maximum performance
+  if (!date && !startDate && !endDate && !clientId && !status) {
+    const today = await getBusinessDate();
+    dateFilter.equals = dateOnly(today);
+  }
+
   const userFilter = actor.role === 'ACCOUNTANT' ? actor.id : (soldByUserId || processedByUserId);
   const rows = await prisma.invoice.findMany({
     where: {

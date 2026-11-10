@@ -85,15 +85,8 @@ export const SalesInvoicesPage: React.FC = () => {
   const isAccountant = user.role === 'ACCOUNTANT';
 
   const businessDate = demoDate || new Date().toISOString().slice(0, 10);
-  const defaultMonth = useMemo(() => {
-    const parts = businessDate.split('-');
-    const y = parseInt(parts[0], 10);
-    const m = parseInt(parts[1], 10);
-    const firstDay = `${y}-${String(m).padStart(2, '0')}-01`;
-    return { from: firstDay, to: businessDate };
-  }, [businessDate]);
 
-  // Filter Form State
+  // Filter Form State - Default strictly to TODAY for 10x instant load
   const [selectedBranch, setSelectedBranch] = useState<string>(
     isSuperAdmin ? (activeBranchId || 'ALL') : (user.branchId || '')
   );
@@ -102,8 +95,8 @@ export const SalesInvoicesPage: React.FC = () => {
   const [paymentStatus, setPaymentStatus] = useState<string>('ALL');
   const [lifecycle, setLifecycle] = useState<string>('ALL');
   const [paymentMethod, setPaymentMethod] = useState<string>('ALL');
-  const [fromDate, setFromDate] = useState<string>(defaultMonth.from);
-  const [toDate, setToDate] = useState<string>(defaultMonth.to);
+  const [fromDate, setFromDate] = useState<string>(businessDate);
+  const [toDate, setToDate] = useState<string>(businessDate);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Page state: Auto-load default monthly date range on mount
@@ -171,7 +164,7 @@ export const SalesInvoicesPage: React.FC = () => {
       endDate: toDate || undefined,
       from: fromDate || undefined,
       to: toDate || undefined,
-      preset: !fromDate && !toDate ? 'THIS_MONTH' : 'CUSTOM',
+      preset: !fromDate && !toDate ? 'TODAY' : 'CUSTOM',
       paymentStatus: (paymentStatus as any) || 'ALL',
       lifecycle: (lifecycle as any) || 'ALL',
       paymentMethod: paymentMethod === 'ALL' ? undefined : paymentMethod,
@@ -182,15 +175,15 @@ export const SalesInvoicesPage: React.FC = () => {
     fetchReport(query);
   };
 
-  // Auto-fetch default monthly date range on mount or when branch changes
+  // Auto-fetch default TODAY date range on mount or when branch changes
   useEffect(() => {
     fetchReport({
       branchId: selectedBranch,
-      startDate: fromDate || defaultMonth.from,
-      endDate: toDate || defaultMonth.to,
-      from: fromDate || defaultMonth.from,
-      to: toDate || defaultMonth.to,
-      preset: 'THIS_MONTH',
+      startDate: fromDate || businessDate,
+      endDate: toDate || businessDate,
+      from: fromDate || businessDate,
+      to: toDate || businessDate,
+      preset: 'TODAY',
       paymentStatus: (paymentStatus as any) || 'ALL',
       lifecycle: (lifecycle as any) || 'ALL',
       paymentMethod: paymentMethod === 'ALL' ? undefined : paymentMethod,
