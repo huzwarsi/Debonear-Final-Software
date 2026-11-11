@@ -530,12 +530,6 @@ export const NAVIGATION_GROUPS: NavGroup[] = [
             href: '/admin/activity-log',
             allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
           },
-          {
-            id: 'data-reset-child',
-            label: 'Reset Test Data (Zero Registers)',
-            href: '/admin/data-reset',
-            allowedRoles: ['SUPER_ADMIN', 'ADMIN'],
-          },
         ],
       },
     ],

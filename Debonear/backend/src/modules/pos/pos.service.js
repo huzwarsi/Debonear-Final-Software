@@ -45,7 +45,7 @@ const loadInvoice = async (tx, id) => {
 
 // ═══ QUERIES ══════════════════════════════════════════════════════════════════
 
-export const listInvoices = async (actor, { branchId, status, date, startDate, endDate, clientId, soldByUserId, processedByUserId } = {}) => {
+export const listInvoices = async (actor, { branchId, status, date, startDate, endDate, clientId, soldByUserId, processedByUserId, unpaidOnly } = {}) => {
   if (actor.role === 'STAFF') throw forbidden('FORBIDDEN', 'Access Denied: Staff members cannot access invoices.');
   const b = resolveReadBranch(actor, branchId);
   const dateFilter = {};
@@ -53,8 +53,11 @@ export const listInvoices = async (actor, { branchId, status, date, startDate, e
   if (startDate) dateFilter.gte = dateOnly(startDate);
   if (endDate) dateFilter.lte = dateOnly(endDate);
 
-  // If no date range or client is specified, default to today's business date for maximum performance
-  if (!date && !startDate && !endDate && !clientId && !status) {
+  // If unpaidOnly or unpaid/partial status is requested, do not lock to today so all pending receivables are visible
+  const isUnpaidQuery = unpaidOnly || status === 'UNPAID' || status === 'PARTIAL';
+
+  // If no date range, client, or unpaid query is specified, default to today's business date for maximum performance
+  if (!date && !startDate && !endDate && !clientId && !status && !isUnpaidQuery) {
     const today = await getBusinessDate();
     dateFilter.equals = dateOnly(today);
   }
@@ -63,13 +66,16 @@ export const listInvoices = async (actor, { branchId, status, date, startDate, e
   const rows = await prisma.invoice.findMany({
     where: {
       ...(b ? { branchId: b } : {}),
-      ...(status ? { status } : {}),
+      ...(unpaidOnly
+        ? { lifecycle: { not: 'VOIDED' }, status: { in: ['UNPAID', 'PARTIAL'] }, amountDue: { gt: 0 } }
+        : status ? { status } : {}),
       ...(clientId ? { clientId } : {}),
       ...(Object.keys(dateFilter).length ? { date: dateFilter } : {}),
       ...(userFilter && userFilter !== 'ALL' ? { processedByUserId: userFilter } : {}),
     },
     include: invoiceInclude,
     orderBy: [{ date: 'desc' }, { createdAt: 'desc' }],
+    take: isUnpaidQuery ? 500 : 200,
   });
   return rows.map(toInvoiceDTO);
 };

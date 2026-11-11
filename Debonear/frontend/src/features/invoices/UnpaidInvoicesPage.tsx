@@ -91,7 +91,7 @@ export const UnpaidInvoicesPage: React.FC = () => {
     try {
       const branchScope = selectedBranch && selectedBranch !== 'ALL' ? selectedBranch : 'ALL';
       const [allInvs, allAccs] = await Promise.all([
-        salonService.getInvoices(branchScope),
+        salonService.getInvoices(branchScope, { unpaidOnly: true }),
         salonService.getPaymentAccounts(branchScope),
       ]);
       // Only invoices with pending receivable balances

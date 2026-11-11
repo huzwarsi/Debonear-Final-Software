@@ -413,7 +413,7 @@ export interface SalonServiceContract {
   resetSystemDate?(actor?: User): Promise<void>;
 
   // Phase 3A: POS Billing, Customer Lookup and Collections
-  getInvoices(branchId: string | 'ALL', filter?: { status?: InvoiceStatus; date?: string; startDate?: string; endDate?: string }): Promise<Invoice[]>;
+  getInvoices(branchId: string | 'ALL', filter?: { status?: InvoiceStatus; unpaidOnly?: boolean; date?: string; startDate?: string; endDate?: string }): Promise<Invoice[]>;
   getInvoice(id: string): Promise<Invoice | null>;
   postPOSInvoice(input: CreatePOSInvoiceInput, actor?: User): Promise<Invoice>;
   collectInvoicePayment(input: CollectOutstandingPaymentInput, actor?: User): Promise<Invoice>;

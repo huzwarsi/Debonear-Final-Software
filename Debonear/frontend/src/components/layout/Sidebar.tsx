@@ -33,7 +33,6 @@ const isRouteMatching = (targetHref: string, currentPath: string): boolean => {
   if (baseTarget === '/accounts/account-settlement' && currentPath === '/reports/settlement-history') return true;
   if (baseTarget === '/admin/branch-settings' && (currentPath === '/admin/branch-settings' || currentPath === '/admin/salon-profile')) return true;
   if (baseTarget === '/admin/devices' && currentPath === '/admin/device-settings') return true;
-  if (baseTarget === '/admin/data-reset' && currentPath === '/admin/reset-data') return true;
   if (baseTarget === '/admin/users' && currentPath === '/admin/users-access') return true;
   return false;
 };

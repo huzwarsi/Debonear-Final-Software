@@ -126,9 +126,7 @@ export const AppRouter: React.FC = () => {
     if (
       pathname === '/admin/branch-settings' ||
       pathname === '/admin/tax-settings' ||
-      pathname === '/admin/payment-accounts' ||
-      pathname === '/admin/data-reset' ||
-      pathname === '/admin/reset-data'
+      pathname === '/admin/payment-accounts'
     ) {
       return <BranchSettingsPage />;
     }

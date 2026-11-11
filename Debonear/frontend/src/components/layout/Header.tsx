@@ -21,12 +21,10 @@ import {
   PanelLeftClose,
   PanelLeft,
   Calendar,
-  RotateCcw,
   Clock,
   Bell,
   X,
 } from 'lucide-react';
-import { ResetDataModal } from '@/components/modals/ResetDataModal';
 
 interface HeaderProps {
   isSidebarCollapsed: boolean;
@@ -102,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
         let storedCleared: string[] = [];
         try {
           storedCleared = JSON.parse(localStorage.getItem('salonos_cleared_notifications') || '[]');
-        } catch {}
+        } catch { }
         const actions = (data?.pendingActions || []).filter((item: any) => !storedCleared.includes(item.id));
         setNotifications(actions);
       })
@@ -118,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({
       const updated = Array.from(new Set([...stored, id]));
       localStorage.setItem('salonos_cleared_notifications', JSON.stringify(updated));
       setClearedIds(updated);
-    } catch {}
+    } catch { }
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
@@ -129,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
       const updated = Array.from(new Set([...stored, ...notifications.map((n) => n.id)]));
       localStorage.setItem('salonos_cleared_notifications', JSON.stringify(updated));
       setClearedIds(updated);
-    } catch {}
+    } catch { }
     setNotifications([]);
   };
 
@@ -160,7 +158,6 @@ export const Header: React.FC<HeaderProps> = ({
 
 
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
-  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
 
   const roleMeta: Record<string, { label: string; variant: 'primary' | 'secondary' | 'success' | 'warning' | 'default' }> = {
     SUPER_ADMIN: { label: 'Super Admin', variant: 'primary' },
@@ -268,19 +265,6 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* QUICK RESET DATA BUTTON (VISIBLE IN FRONT FOR TESTING) */}
-        {(user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN') && (
-          <button
-            type="button"
-            onClick={() => setIsResetModalOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-0 bg-rose-50/80 hover:bg-rose-100/90 text-rose-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-            title="Reset operational & test data (Wipe bills, bookings, cash registers to 0)"
-          >
-            <RotateCcw className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-            <span className="hidden md:inline">Reset Data</span>
-          </button>
-        )}
-
         {!isSuperAdmin && (
           <div
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-0 bg-white/80 text-xs font-medium text-slate-700 shadow-2xs"
@@ -306,13 +290,12 @@ export const Header: React.FC<HeaderProps> = ({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={`w-9 h-9 rounded-xl border-0 bg-white/80 shadow-2xs flex items-center justify-center transition-all cursor-pointer relative outline-none ${
-                    hasBookingAlert
+                  className={`w-9 h-9 rounded-xl border-0 bg-white/80 shadow-2xs flex items-center justify-center transition-all cursor-pointer relative outline-none ${hasBookingAlert
                       ? 'ring-2 ring-[#B82E69]/70 shadow-[0_0_14px_rgba(184,46,105,0.4)] animate-pulse hover:ring-[#B82E69]'
                       : notifications.length > 0
-                      ? 'hover:bg-white text-[#18191B]'
-                      : 'text-[#78616C] hover:text-[#18191B] hover:bg-white'
-                  }`}
+                        ? 'hover:bg-white text-[#18191B]'
+                        : 'text-[#78616C] hover:text-[#18191B] hover:bg-white'
+                    }`}
                   title="Notifications & Operational Alerts"
                 >
                   <Bell className={`w-4 h-4 transition-colors ${hasBookingAlert ? 'text-[#B82E69] animate-bounce' : 'text-slate-600'}`} />
@@ -370,11 +353,10 @@ export const Header: React.FC<HeaderProps> = ({
                     notifications.map((item) => (
                       <div
                         key={item.id}
-                        className={`p-3 rounded-xl transition-all space-y-2 mb-1 ${
-                          item.isBookingAlert
+                        className={`p-3 rounded-xl transition-all space-y-2 mb-1 ${item.isBookingAlert
                             ? 'bg-gradient-to-br from-rose-50/70 via-white/80 to-[#FDF2F5]/90 border border-rose-200/80 shadow-2xs'
                             : 'hover:bg-[#FDF2F5]/50'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center justify-between gap-1">
                           <div className="flex items-center gap-1.5 min-w-0">
@@ -384,13 +366,12 @@ export const Header: React.FC<HeaderProps> = ({
                             <span className="text-xs font-bold text-[#18191B] truncate">{item.title}</span>
                           </div>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${
-                              item.isBookingAlert
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${item.isBookingAlert
                                 ? 'bg-rose-100 text-rose-700 font-extrabold'
                                 : item.urgency === 'high'
-                                ? 'bg-rose-50 text-rose-600'
-                                : 'bg-amber-50 text-amber-700'
-                            }`}
+                                  ? 'bg-rose-50 text-rose-600'
+                                  : 'bg-amber-50 text-amber-700'
+                              }`}
                           >
                             {item.isBookingAlert ? `${item.daysRemaining}d Left` : item.urgency === 'high' ? 'High' : 'Action'}
                           </span>
@@ -484,20 +465,6 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Clear Operational Data */}
-            {(user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN') && (
-              <>
-                <DropdownMenuItem
-                  onClick={() => setIsResetModalOpen(true)}
-                  className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                >
-                  <RotateCcw className="w-4 h-4 text-rose-500" />
-                  <span>Clear Operational Data & Ledgers</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator className="bg-[#F1DEE3]/40" />
-              </>
-            )}
-
             {/* Logout Button */}
             <DropdownMenuItem
               onClick={handleLogout}
@@ -509,13 +476,6 @@ export const Header: React.FC<HeaderProps> = ({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-
-
-      {/* GLOBAL RESET DATA MODAL */}
-      <ResetDataModal
-        isOpen={isResetModalOpen}
-        onClose={() => setIsResetModalOpen(false)}
-      />
     </header>
   );
 };

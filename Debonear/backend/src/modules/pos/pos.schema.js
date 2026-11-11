@@ -74,6 +74,7 @@ export const refundSchema = z.object({
 export const listQuery = z.object({
   branchId:  z.string().optional(),
   status:    z.enum(['PAID', 'UNPAID', 'PARTIAL']).optional(),
+  unpaidOnly: z.preprocess((v) => v === 'true' || v === true, z.boolean()).optional(),
   date:      ymd.optional(),
   startDate: ymd.optional(),
   endDate:   ymd.optional(),
