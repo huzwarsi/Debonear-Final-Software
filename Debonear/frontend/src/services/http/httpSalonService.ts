@@ -8,7 +8,7 @@
 // access token, which cannot be forged from the browser.
 
 import { SalonServiceContract, GeneralLedgerResponse, AuditEventsResponse } from '../salonService';
-import { api, getOrNull, newIdempotencyKey } from './apiClient';
+import { api, getOrNull, newIdempotencyKey, clearApiCache } from './apiClient';
 import {
   AttendanceRecord,
   BranchHoliday,
@@ -101,6 +101,7 @@ const liveMethods: SalonServiceContract = {
   getBookingLedger: () => Promise.resolve([]),
   getBookingHandoff: () => Promise.resolve({} as any),
   checkoutBooking: () => Promise.resolve({} as any),
+  clearCache: (pathPrefix?: string) => clearApiCache(pathPrefix),
   // ── Step 2 · Branches ──────────────────────────────────────────────────────
   getBranches: () => api.get<Branch[]>('/branches'),
   getBranch: (id) => getOrNull<Branch>(`/branches/${id}`),

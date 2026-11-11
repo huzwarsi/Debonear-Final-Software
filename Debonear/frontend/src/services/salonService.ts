@@ -263,6 +263,7 @@ export interface StaffDashboardData {
 }
 
 export interface SalonServiceContract {
+  clearCache?: (pathPrefix?: string) => void;
   getBookings(query?: import('../types/booking').BookingQuery): Promise<import('../types/booking').Booking[]>;
   getBookingCollections(query?: import('../types/booking').BookingQuery): Promise<import('../types/booking').BookingCollection[]>;
   getBooking(id: string): Promise<import('../types/booking').Booking>;

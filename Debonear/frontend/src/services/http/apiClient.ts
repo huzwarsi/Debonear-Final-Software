@@ -29,6 +29,10 @@ interface RequestOptions {
   idempotencyKey?: string;
   /** Internal: prevents refresh loops. */
   skipRefresh?: boolean;
+  /** In-memory cache bypass: forces a fresh network call */
+  bypassCache?: boolean;
+  /** Custom TTL in ms for in-memory cache */
+  ttl?: number;
 }
 
 const TOKEN_STORAGE_KEY = 'salonos_access_token';
@@ -43,7 +47,38 @@ let accessToken: string | null = (() => {
 let refreshInFlight: Promise<boolean> | null = null;
 let onSessionExpired: (() => void) | null = null;
 
+// ============================================================================
+// CLIENT-SIDE IN-MEMORY SWR (STALE-WHILE-REVALIDATE) API CACHE
+// Eliminates 1.5 - 2s page switching loading spinners by immediately returning
+// in-memory cached responses and silently revalidating in the background.
+// ============================================================================
+interface CacheEntry {
+  data: any;
+  timestamp: number;
+}
+
+const GET_CACHE = new Map<string, CacheEntry>();
+const IN_FLIGHT_GETS = new Map<string, Promise<any>>();
+const DEFAULT_CACHE_TTL_MS = 90 * 1000; // 90 seconds fresh TTL
+const MAX_CACHE_ENTRIES = 200;
+
+export const clearApiCache = (pathPrefix?: string) => {
+  if (!pathPrefix) {
+    GET_CACHE.clear();
+    IN_FLIGHT_GETS.clear();
+    return;
+  }
+  for (const key of GET_CACHE.keys()) {
+    if (key.includes(pathPrefix)) {
+      GET_CACHE.delete(key);
+    }
+  }
+};
+
 export const setAccessToken = (token: string | null) => {
+  if (accessToken !== token) {
+    clearApiCache();
+  }
   accessToken = token;
   try {
     if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
@@ -96,7 +131,7 @@ const tryRefresh = async (): Promise<boolean> => {
   return refreshInFlight;
 };
 
-export async function apiRequest<T = any>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+async function fetchFromNetwork<T = any>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -131,8 +166,79 @@ export async function apiRequest<T = any>(method: string, path: string, opts: Re
   return (json?.data ?? json) as T;
 }
 
+export async function apiRequest<T = any>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+  const isGet = method === 'GET';
+
+  // Any non-GET mutation (POST/PUT/PATCH/DELETE) modifies data:
+  // Invalidate in-memory cache so all subsequent page views fetch fresh data
+  if (!isGet) {
+    const result = await fetchFromNetwork<T>(method, path, opts);
+    clearApiCache();
+    return result;
+  }
+
+  // Auth endpoints should never be served from client cache
+  if (path.startsWith('/auth/')) {
+    return fetchFromNetwork<T>(method, path, opts);
+  }
+
+  const cacheKey = buildUrl(path, opts.query);
+  const now = Date.now();
+
+  if (!opts.bypassCache) {
+    const cached = GET_CACHE.get(cacheKey);
+    const ttl = opts.ttl ?? DEFAULT_CACHE_TTL_MS;
+
+    // 1. In-Memory Cache Hit: Return cached data instantly (0ms)
+    if (cached && now - cached.timestamp < ttl) {
+      // Stale-While-Revalidate: If data is older than half its TTL, silently re-fetch in background
+      const isPastHalfTtl = now - cached.timestamp > ttl / 2;
+      if (isPastHalfTtl && !IN_FLIGHT_GETS.has(cacheKey)) {
+        const bgPromise = fetchFromNetwork<T>('GET', path, { ...opts, bypassCache: true })
+          .then((fresh) => {
+            GET_CACHE.set(cacheKey, { data: fresh, timestamp: Date.now() });
+            return fresh;
+          })
+          .catch(() => cached.data)
+          .finally(() => {
+            IN_FLIGHT_GETS.delete(cacheKey);
+          });
+        IN_FLIGHT_GETS.set(cacheKey, bgPromise);
+      }
+      return Promise.resolve(cached.data as T);
+    }
+
+    // 2. In-Flight Request Deduplication (prevents duplicate simultaneous calls)
+    if (IN_FLIGHT_GETS.has(cacheKey)) {
+      return IN_FLIGHT_GETS.get(cacheKey)! as Promise<T>;
+    }
+  }
+
+  // 3. Network Fetch: Populate in-memory cache
+  const networkPromise = fetchFromNetwork<T>('GET', path, opts)
+    .then((fresh) => {
+      if (!opts.bypassCache) {
+        if (GET_CACHE.size >= MAX_CACHE_ENTRIES) {
+          const oldest = GET_CACHE.keys().next().value;
+          if (oldest) GET_CACHE.delete(oldest);
+        }
+        GET_CACHE.set(cacheKey, { data: fresh, timestamp: Date.now() });
+      }
+      return fresh;
+    })
+    .finally(() => {
+      IN_FLIGHT_GETS.delete(cacheKey);
+    });
+
+  if (!opts.bypassCache) {
+    IN_FLIGHT_GETS.set(cacheKey, networkPromise);
+  }
+
+  return networkPromise;
+}
+
 export const api = {
-  get:    <T = any>(path: string, query?: Query) => apiRequest<T>('GET', path, { query }),
+  get:    <T = any>(path: string, query?: Query, opts?: { bypassCache?: boolean; ttl?: number }) => apiRequest<T>('GET', path, { query, ...opts }),
   post:   <T = any>(path: string, body?: unknown, idempotencyKey?: string) => apiRequest<T>('POST', path, { body: body ?? {}, idempotencyKey }),
   put:    <T = any>(path: string, body?: unknown) => apiRequest<T>('PUT', path, { body: body ?? {} }),
   patch:  <T = any>(path: string, body?: unknown) => apiRequest<T>('PATCH', path, { body: body ?? {} }),
