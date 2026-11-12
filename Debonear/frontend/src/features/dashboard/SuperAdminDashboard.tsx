@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from '../../context/RouterContext';
-import { salonService, SuperAdminDashboardData } from '../../services';
+import { salonService, SuperAdminDashboardData, CashHolderBreakdown } from '../../services';
 import { formatCurrency, formatNumber } from '../../lib/formatters';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -59,7 +59,22 @@ export const SuperAdminDashboard: React.FC = () => {
   }, [activeBranchId, demoDate]);
 
   if (isLoading && !data) {
-    return (
+    const renderCashCell = (total: number, holders?: CashHolderBreakdown[]) => (
+    <td className="py-3.5 px-4 text-right tabular-nums font-medium text-slate-800 align-top whitespace-nowrap">
+      <div>{formatCurrency(total)}</div>
+      {holders && holders.length > 0 && (
+        <div className="mt-1 space-y-0.5 text-[11px] font-normal text-slate-500">
+          {holders.map((h, idx) => (
+            <div key={h.userId || idx}>
+              {holders.length > 1 ? `${h.name}: ${formatCurrency(h.amount)}` : h.name}
+            </div>
+          ))}
+        </div>
+      )}
+    </td>
+  );
+
+  return (
       <div className="py-32 flex items-center justify-center font-sans">
         <ScissorLoader size="lg" />
       </div>
@@ -67,7 +82,22 @@ export const SuperAdminDashboard: React.FC = () => {
   }
 
   if (error) {
-    return (
+    const renderCashCell = (total: number, holders?: CashHolderBreakdown[]) => (
+    <td className="py-3.5 px-4 text-right tabular-nums font-medium text-slate-800 align-top whitespace-nowrap">
+      <div>{formatCurrency(total)}</div>
+      {holders && holders.length > 0 && (
+        <div className="mt-1 space-y-0.5 text-[11px] font-normal text-slate-500">
+          {holders.map((h, idx) => (
+            <div key={h.userId || idx}>
+              {holders.length > 1 ? `${h.name}: ${formatCurrency(h.amount)}` : h.name}
+            </div>
+          ))}
+        </div>
+      )}
+    </td>
+  );
+
+  return (
       <div className="py-12">
         <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-3 max-w-lg mx-auto">
           <p className="font-semibold text-sm">Failed to Load Dashboard</p>
@@ -86,6 +116,21 @@ export const SuperAdminDashboard: React.FC = () => {
     activeBranchId === 'ALL'
       ? 'All Branches'
       : allBranches?.find((b) => b.id === activeBranchId)?.name || 'Branch';
+
+  const renderCashCell = (total: number, holders?: CashHolderBreakdown[]) => (
+    <td className="py-3.5 px-4 text-right tabular-nums font-medium text-slate-800 align-top whitespace-nowrap">
+      <div>{formatCurrency(total)}</div>
+      {holders && holders.length > 0 && (
+        <div className="mt-1 space-y-0.5 text-[11px] font-normal text-slate-500">
+          {holders.map((h, idx) => (
+            <div key={h.userId || idx}>
+              {holders.length > 1 ? `${h.name}: ${formatCurrency(h.amount)}` : h.name}
+            </div>
+          ))}
+        </div>
+      )}
+    </td>
+  );
 
   return (
     <div className="space-y-6 max-w-[1600px] mx-auto">
@@ -126,9 +171,8 @@ export const SuperAdminDashboard: React.FC = () => {
             >
               <DropdownMenuItem
                 onClick={() => setDashboardBranch('ALL')}
-                className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer ${
-                  activeBranchId === 'ALL' ? 'bg-[#FDF2F5] text-[#B82E69] font-bold' : 'text-slate-700 hover:bg-[#FAF8F9]'
-                }`}
+                className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer ${activeBranchId === 'ALL' ? 'bg-[#FDF2F5] text-[#B82E69] font-bold' : 'text-slate-700 hover:bg-[#FAF8F9]'
+                  }`}
               >
                 <span>All Branches</span>
                 {activeBranchId === 'ALL' && <Check className="w-3.5 h-3.5 text-[#B82E69]" />}
@@ -137,9 +181,8 @@ export const SuperAdminDashboard: React.FC = () => {
                 <DropdownMenuItem
                   key={b.id}
                   onClick={() => setDashboardBranch(b.id)}
-                  className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer ${
-                    activeBranchId === b.id ? 'bg-[#FDF2F5] text-[#B82E69] font-bold' : 'text-slate-700 hover:bg-[#FAF8F9]'
-                  }`}
+                  className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs cursor-pointer ${activeBranchId === b.id ? 'bg-[#FDF2F5] text-[#B82E69] font-bold' : 'text-slate-700 hover:bg-[#FAF8F9]'
+                    }`}
                 >
                   <span className="truncate">{b.name}</span>
                   {activeBranchId === b.id && <Check className="w-3.5 h-3.5 text-[#B82E69]" />}
@@ -216,6 +259,9 @@ export const SuperAdminDashboard: React.FC = () => {
                   <th className="py-3.5 px-4 text-right">Gross Sales</th>
                   <th className="py-3.5 px-4 text-right">Actual Collections</th>
                   <th className="py-3.5 px-4 text-right">Cash in Till</th>
+                  <th className="py-3.5 px-4 text-right">Cash in SuperAdmin</th>
+                  <th className="py-3.5 px-4 text-right">Cash in Admin</th>
+                  <th className="py-3.5 px-4 text-right">Cash in Cashiers</th>
                   <th className="py-3.5 px-4 text-right">Bank Balance</th>
                   <th className="py-3.5 px-4 text-center">Active Staff</th>
                   <th className="py-3.5 px-4 text-center">Appointments</th>
@@ -238,6 +284,9 @@ export const SuperAdminDashboard: React.FC = () => {
                     <td className="py-3.5 px-4 text-right tabular-nums font-medium text-slate-800">
                       {formatCurrency(branch.cashInCustody)}
                     </td>
+                    {renderCashCell(branch.cashInSuperAdmin ?? 0, branch.cashSuperAdminHolders)}
+                    {renderCashCell(branch.cashInAdmin ?? 0, branch.cashAdminHolders)}
+                    {renderCashCell(branch.cashInCashiers ?? 0, branch.cashCashierHolders)}
                     <td className="py-3.5 px-4 text-right tabular-nums text-slate-800 font-medium">
                       {formatCurrency(branch.onlineBalancesTotal)}
                     </td>

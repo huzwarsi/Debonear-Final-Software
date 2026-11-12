@@ -87,7 +87,50 @@ export const computeBranchMetrics = async (branchIds, date, { id, name, code }) 
   const staffPaid = [...staffPayments.salary, ...staffPayments.commission].filter(p => p.date === date)
     .reduce((total, p) => total.plus(p.signedAmount), toDec(0));
   const totalExpensesPaid = sumOf(expenses, 'amount').minus(sumOf(reversals, 'amount')).plus(staffPaid);
-  const custody = (await drawerDTOs(prisma, drawers)).reduce((s, d) => s.plus(d.expectedInDrawer), toDec(0));
+  const drawerDtos = await drawerDTOs(prisma, drawers);
+  const custodianIds = [...new Set(drawers.map((d) => d.custodianUserId).filter(Boolean))];
+  const custodianUsers = custodianIds.length
+    ? await prisma.user.findMany({ where: { id: { in: custodianIds } }, select: { id: true, name: true, role: true } })
+    : [];
+  const userById = new Map(custodianUsers.map((u) => [u.id, u]));
+
+  let custody = toDec(0);
+  let superAdminCash = toDec(0);
+  let adminCash = toDec(0);
+  let cashiersCash = toDec(0);
+  const superAdminHoldersMap = new Map();
+  const adminHoldersMap = new Map();
+  const cashierHoldersMap = new Map();
+
+  const addHolder = (map, d, bal, u) => {
+    const key = d.custodianUserId || d.custodianName || d.id;
+    const holderName = u?.name || d.custodianName || 'Unknown';
+    const prev = map.get(key);
+    if (prev) {
+      prev.amount = prev.amount.plus(bal);
+    } else {
+      map.set(key, { userId: d.custodianUserId || null, name: holderName, amount: bal });
+    }
+  };
+
+  for (const d of drawerDtos) {
+    const bal = toDec(d.expectedInDrawer);
+    custody = custody.plus(bal);
+    const u = d.custodianUserId ? userById.get(d.custodianUserId) : null;
+    if (u?.role === 'SUPER_ADMIN') {
+      superAdminCash = superAdminCash.plus(bal);
+      addHolder(superAdminHoldersMap, d, bal, u);
+    } else if (u?.role === 'ADMIN') {
+      adminCash = adminCash.plus(bal);
+      addHolder(adminHoldersMap, d, bal, u);
+    } else {
+      cashiersCash = cashiersCash.plus(bal);
+      addHolder(cashierHoldersMap, d, bal, u);
+    }
+  }
+
+  const toHolderList = (map) =>
+    [...map.values()].map((h) => ({ userId: h.userId, name: h.name, amount: n(h.amount) }));
   const balances = await accountBalances(accounts.map((a) => a.id), { branchIds });
   const onlineBalancesTotal = [...balances.values()].reduce((s, b) => s.plus(b), toDec(0));
 
@@ -110,6 +153,12 @@ export const computeBranchMetrics = async (branchIds, date, { id, name, code }) 
     onlineRefundsPaid: n(onlineRefundsPaid),
     outstandingReceivables: n(sumOf(dues, 'amountDue')),
     cashInCustody: n(custody),
+    cashInSuperAdmin: n(superAdminCash),
+    cashInAdmin: n(adminCash),
+    cashInCashiers: n(cashiersCash),
+    cashSuperAdminHolders: toHolderList(superAdminHoldersMap),
+    cashAdminHolders: toHolderList(adminHoldersMap),
+    cashCashierHolders: toHolderList(cashierHoldersMap),
     onlineBalancesTotal: n(onlineBalancesTotal),
     totalExpensesPaid: n(totalExpensesPaid),
     netOperatingCashFlow: n(toDec(collected.collectedRevenue).minus(totalExpensesPaid)),

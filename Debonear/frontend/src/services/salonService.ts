@@ -128,6 +128,12 @@ import {
 } from '../types/salon';
 import { User, Role } from '../types/auth';
 
+export interface CashHolderBreakdown {
+  userId: string | null;
+  name: string;
+  amount: number;
+}
+
 export interface BranchFinancialMetrics {
   collectedRevenue?: number;
   taxCollected?: number;
@@ -144,6 +150,12 @@ export interface BranchFinancialMetrics {
   onlineCollected: number; // Actual electronic/bank collections
   outstandingReceivables: number; // Uncollected balances from pending invoices
   cashInCustody: number; // Physical cash in active cash drawer
+  cashInSuperAdmin?: number; // Physical cash in Super Admin drawers
+  cashInAdmin?: number; // Physical cash in Branch Admin drawers
+  cashInCashiers?: number; // Physical cash in Cashiers/Accountants drawers
+  cashSuperAdminHolders?: CashHolderBreakdown[];
+  cashAdminHolders?: CashHolderBreakdown[];
+  cashCashierHolders?: CashHolderBreakdown[];
   branchCashInCustody?: number; // Total physical cash across all active branch drawers
   onlineBalancesTotal: number; // Sum of active named online bank/wallet accounts
   totalExpensesPaid: number; // Expenses disbursed in period
