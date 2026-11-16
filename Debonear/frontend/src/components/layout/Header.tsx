@@ -24,6 +24,7 @@ import {
   Clock,
   Bell,
   X,
+  RotateCcw,
 } from 'lucide-react';
 
 interface HeaderProps {
