@@ -106,32 +106,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => unsubscribe();
   }, [refreshBranches, refreshBusinessDate]);
 
-  const setDemoDate = (newDate: string) => {
-    const previous = demoDate;
-    setDemoDateState(newDate);
-    const today = new Date().toLocaleDateString('en-CA');
-    setIsDateOverridden(newDate !== today);
-    salonService.setSystemDate(newDate)
-      .then(() => refreshBusinessDate())
-      .catch((err) => {
-        console.error('Failed to change the business date:', err);
-        setDemoDateState(previous);
-        setIsDateOverridden(previous !== today);
-      });
+  const setDemoDate = (_newDate: string) => {
+    console.warn('Operational system date is permanently locked to live Asia/Karachi time.');
   };
 
   const resetDemoDate = async (): Promise<void> => {
-    try {
-      if (salonService.resetSystemDate) {
-        await salonService.resetSystemDate();
-      } else {
-        const today = new Date().toLocaleDateString('en-CA');
-        await salonService.setSystemDate(today);
-      }
-      await refreshBusinessDate();
-    } catch (err) {
-      console.error('Failed to reset the business date:', err);
-    }
+    await refreshBusinessDate();
   };
 
   const login = async (params: LoginParams): Promise<Session> => {
