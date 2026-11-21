@@ -6,6 +6,7 @@ import { Building2, Info, Wallet } from 'lucide-react';
 import { AccessDeniedView } from '../scaffold/AccessDeniedView';
 import { PayrollExtrasPanel } from './PayrollExtrasPanel';
 import { toast } from '../../context/ToastContext';
+import { LuxurySelect } from '@/components/ui/LuxurySelect';
 
 const rs = (n: number) => `Rs. ${(n || 0).toLocaleString()}`;
 
@@ -92,18 +93,18 @@ export const StaffLoansPage: React.FC = () => {
         {user.role === 'SUPER_ADMIN' && (
           <div className="flex items-center gap-2 shrink-0">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Branch:</span>
-            <select
-              className="text-xs rounded-xl border border-white/80 bg-white/80 hover:bg-white px-3 py-1.5 text-slate-800 shadow-2xs font-medium transition-all cursor-pointer"
-              value={selectedBranchId}
-              onChange={(e) => setSelectedBranchId(e.target.value)}
-            >
-              <option value="">Select branch</option>
-              {allBranches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+            <div className="w-56">
+              <LuxurySelect
+                value={selectedBranchId}
+                onValueChange={(val) => setSelectedBranchId(val)}
+                options={[
+                  { value: 'ALL', label: 'All Branches (Consolidated)' },
+                  ...allBranches.map((b) => ({ value: b.id, label: b.name })),
+                ]}
+                triggerClassName="h-9 text-xs rounded-xl border border-white/90 bg-white/80 hover:bg-white text-slate-800 shadow-2xs font-semibold"
+                contentClassName="z-[100]"
+              />
+            </div>
           </div>
         )}
       </div>
