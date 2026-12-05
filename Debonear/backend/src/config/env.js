@@ -15,6 +15,12 @@ const required = (key) => {
   return val;
 };
 
+const requiredSecret = (key) => {
+  const value = process.env[key];
+  if (!value?.trim()) throw new Error(`Missing required env var: ${key}`);
+  return value;
+};
+
 if (!process.env.DIRECT_URL && process.env.DATABASE_URL) {
   process.env.DIRECT_URL = process.env.DATABASE_URL;
 }
@@ -26,8 +32,8 @@ export const env = {
 
   databaseUrl:       required('DATABASE_URL'),
 
-  jwtAccessSecret:   process.env.JWT_ACCESS_SECRET || 'salonos_access_default_secret_2026',
-  jwtRefreshSecret:  process.env.JWT_REFRESH_SECRET || 'salonos_refresh_default_secret_2026',
+  jwtAccessSecret:   requiredSecret('JWT_ACCESS_SECRET'),
+  jwtRefreshSecret:  requiredSecret('JWT_REFRESH_SECRET'),
   jwtAccessExpires:  process.env.JWT_ACCESS_EXPIRES  || '7d',
   jwtRefreshExpires: process.env.JWT_REFRESH_EXPIRES || '30d',
 

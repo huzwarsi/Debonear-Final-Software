@@ -484,8 +484,9 @@ export const StaffAttendancePage: React.FC = () => {
   // Handler: Save Attendance (Sends daily sheet to real backend DB)
   const handleSaveAttendance = async () => {
     if (!effectiveBranchId) { toast.error('Please select a branch for this action.'); return; }
-    // Only send rows that have been given a valid status
-    const validRows = rows.filter((r) => r.status !== 'SELECT_STATUS');
+    // Only send rows changed in this edit. Sending every loaded row makes one
+    // locked employee fail the entire attendance save for unrelated staff.
+    const validRows = rows.filter((r) => r.isModified && r.status !== 'SELECT_STATUS');
     if (validRows.length === 0) {
       toast.error('Please mark status for at least one staff member before saving.');
       return;

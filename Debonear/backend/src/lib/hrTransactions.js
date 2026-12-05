@@ -4,14 +4,19 @@ import { conflict } from './AppError.js';
 export const lockStaffPayBranch = (tx, branchId) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`commission:${branchId}`}::text))`;
 
-export const assertPayrollPeriodOpen = async (tx, staffId, startDate, endDate = startDate) => {
-  const slips = await tx.payslip.findMany({ where: { staffId, run: { month: { gte: startDate.slice(0, 7), lte: endDate.slice(0, 7) }, status: { notIn: ['DRAFT', 'CANCELLED'] } } }, include: { run: true } });
+export const assertPayrollPeriodOpen = async (tx, staffId, startDate, endDate = startDate, { includeDraft = false } = {}) => {
+  const slips = await tx.payslip.findMany({ where: { staffId, run: { month: { gte: startDate.slice(0, 7), lte: endDate.slice(0, 7) }, status: { notIn: includeDraft ? ['CANCELLED'] : ['DRAFT', 'CANCELLED'] } } }, include: { run: true } });
   for (const slip of slips) {
     const { run, snapshot } = slip;
     const from = snapshot?.startDate || run.policySnapshot?.startDate || `${run.month}-01`;
     const [year, month] = run.month.split('-').map(Number);
     const to = snapshot?.endDate || run.policySnapshot?.endDate || `${run.month}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`;
-    if (from <= endDate && to >= startDate) throw conflict('PAYROLL_PERIOD_LOCKED', 'This period is included in finalized payroll. Reverse payments and cancel that payroll before changing its HR inputs.');
+    if (from <= endDate && to >= startDate) {
+      const message = run.status === 'DRAFT'
+        ? 'Salary has already been generated for this employee and period. Discard the draft salary before changing attendance.'
+        : 'This period is included in finalized payroll. Reverse payments and cancel that payroll before changing its HR inputs.';
+      throw conflict('PAYROLL_PERIOD_LOCKED', message);
+    }
   }
 };
 

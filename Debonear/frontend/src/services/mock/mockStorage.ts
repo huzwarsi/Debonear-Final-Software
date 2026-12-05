@@ -242,7 +242,7 @@ const INITIAL_USERS: User[] = [
     phone: '+92 (300) 000-0001',
     isActive: true,
     createdAt: '2026-01-01',
-    password: 'admin123',
+    password: import.meta.env.PROD ? '' : 'admin123',
   },
   {
     id: 'usr-super-02',
@@ -255,7 +255,7 @@ const INITIAL_USERS: User[] = [
     phone: '+92 (300) 000-0001',
     isActive: true,
     createdAt: '2026-01-01',
-    password: 'admin123',
+    password: import.meta.env.PROD ? '' : 'admin123',
   },
   {
     id: 'usr-admin-debonair',
@@ -268,7 +268,7 @@ const INITIAL_USERS: User[] = [
     phone: '+92 (300) 000-0002',
     isActive: true,
     createdAt: '2026-10-01',
-    password: 'admin123',
+    password: import.meta.env.PROD ? '' : 'admin123',
   },
 ];
 

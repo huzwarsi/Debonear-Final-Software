@@ -12,6 +12,7 @@ build/
 **/build/
 .vercel
 deployment-builds/
+production-release/
 *.zip
 *.tar.gz
 *.tar

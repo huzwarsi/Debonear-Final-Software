@@ -127,7 +127,7 @@ export const createAttendance = async (input, actor) => {
     const staff = await tx.staff.findUnique({ where: { id: input.staffId } });
     if (!staff || !staff.isActive) throw badRequest('STAFF_INVALID', `Staff member '${input.staffId}' is inactive or not found.`);
     if (staff.branchId !== branchId) throw badRequest('STAFF_BRANCH', `Staff member '${staff.name}' does not belong to this branch.`);
-    await assertPayrollPeriodOpen(tx, staff.id, input.date);
+    await assertPayrollPeriodOpen(tx, staff.id, input.date, input.date, { includeDraft: true });
     if (await tx.attendanceRecord.findUnique({ where: { staffId_workDate: { staffId: staff.id, workDate: dateOnly(input.date) } } })) {
       throw conflict('ATTENDANCE_EXISTS', `An attendance record for ${staff.name} on ${input.date} already exists. Use edit/correction to update existing punches.`);
     }
@@ -166,7 +166,7 @@ export const correctAttendance = async (id, input, actor) =>
     const record = await tx.attendanceRecord.findUnique({ where: { id }, include: recordInclude });
     if (!record) throw notFound('ATTENDANCE_NOT_FOUND', `Attendance record '${id}' not found.`);
     assertBranchAccess(actor, record.branchId, 'Access Denied: Cannot correct attendance for another branch.');
-    await assertPayrollPeriodOpen(tx, record.staffId, ymd(record.workDate));
+    await assertPayrollPeriodOpen(tx, record.staffId, ymd(record.workDate), ymd(record.workDate), { includeDraft: true });
     if (record.leaveId) throw conflict('ON_LEAVE', 'Cancel the approved leave before changing its attendance.');
     const staff = await tx.staff.findUnique({ where: { id: record.staffId } });
 
@@ -204,7 +204,7 @@ export const finalizeDay = async ({ branchId: requested, date }, actor) => {
     for (const s of staffRows) {
       const dto = toStaffDTO(s);
       if (!isWorkingDay(date, dto, holidays).isWorking) continue;
-      await assertPayrollPeriodOpen(tx, s.id, date);
+      await assertPayrollPeriodOpen(tx, s.id, date, date, { includeDraft: true });
       const rec = await tx.attendanceRecord.findUnique({ where: { staffId_workDate: { staffId: s.id, workDate: dateOnly(date) } } });
       if (!rec) {
         await tx.attendanceRecord.create({
@@ -242,7 +242,7 @@ export const markAllAttendance = async ({ branchId: requested, date, status = 'P
     const skippedNames = [];
 
     for (const s of staffRows) {
-      await assertPayrollPeriodOpen(tx, s.id, date);
+      await assertPayrollPeriodOpen(tx, s.id, date, date, { includeDraft: true });
       // Check if already has an attendance record on this date
       const existing = await tx.attendanceRecord.findUnique({
         where: { staffId_workDate: { staffId: s.id, workDate: dateOnly(date) } },
@@ -339,7 +339,7 @@ export const bulkSaveAttendance = async ({ branchId: requested, date, records },
       const staff = staffMap.get(item.staffId);
       if (!staff) continue;
 
-      await assertPayrollPeriodOpen(tx, staff.id, date);
+      await assertPayrollPeriodOpen(tx, staff.id, date, date, { includeDraft: true });
 
       const status = item.status || 'PRESENT';
       let checkIn = item.checkIn?.trim() || '';
@@ -478,7 +478,7 @@ export const importCSV = async ({ branchId: requested, rows }, actor) => {
       }
       let day;
       try {
-        await assertPayrollPeriodOpen(tx, staff.id, row.date);
+        await assertPayrollPeriodOpen(tx, staff.id, row.date, row.date, { includeDraft: true });
         const leave = await tx.leaveRecord.findFirst({ where: { staffId: staff.id, status: 'APPROVED', startDate: { lte: dateOnly(row.date) }, endDate: { gte: dateOnly(row.date) } } });
         if (leave) throw conflict('ON_LEAVE', 'Cannot import attendance during approved leave.');
         day = evaluateDay(toStaffDTO(staff), row.checkIn, row.checkOut, staff.isOvernightShift, undefined, row.date);

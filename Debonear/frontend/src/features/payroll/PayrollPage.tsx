@@ -422,6 +422,22 @@ export const PayrollPage: React.FC<PayrollPageProps> = ({ mode = 'GENERATE' }) =
     return Array.from(map.values());
   }, [payrollRuns, runType, selectedYear, selectedMonthNum, startDate, endDate, mode]);
 
+  // Keep every active run for cancellation. The table intentionally shows one
+  // latest row per employee, but older overlapping runs must also be cancelled
+  // or their payroll-period locks will remain active.
+  const generatedPayrollRunIds = useMemo(() => {
+    const targetMonth = runType === 'MONTHLY' ? `${selectedYear}-${selectedMonthNum}` : startDate.slice(0, 7);
+    return payrollRuns
+      .filter((r) => r.status !== 'CANCELLED' && r.status !== 'DRAFT' && r.month === targetMonth)
+      .filter((r) => {
+        if (mode === 'MANAGE') return true;
+        if (runType === 'DAILY') return r.runType === 'DAILY' && r.startDate === startDate;
+        if (runType === 'CUSTOM_RANGE') return r.runType === 'CUSTOM_RANGE' && r.startDate === startDate && r.endDate === endDate;
+        return r.runType === 'MONTHLY' || !r.runType;
+      })
+      .map((r) => r.id);
+  }, [payrollRuns, runType, selectedYear, selectedMonthNum, startDate, endDate, mode]);
+
   const generatedTotals = useMemo(() => {
     let basic = 0;
     let salaryGenerated = 0;
@@ -765,7 +781,7 @@ export const PayrollPage: React.FC<PayrollPageProps> = ({ mode = 'GENERATE' }) =
     try {
       setActionLoading(true);
       if (isCancellingAllMonthRuns) {
-        const uniqueRunIds = Array.from(new Set(generatedPayslipRows.map((r) => r.run.id)));
+        const uniqueRunIds = Array.from(new Set(generatedPayrollRunIds));
         for (const rId of uniqueRunIds) {
           await salonService.cancelPayrollRun(rId, cancelReason, user);
         }
@@ -805,37 +821,31 @@ export const PayrollPage: React.FC<PayrollPageProps> = ({ mode = 'GENERATE' }) =
   };
 
   // Exclude staff from draft preview before finalizing
-  const handleRemoveStaffFromDraft = async (staffId: string) => {
-    if (!activeDraft) return;
-    const targetPs = activeDraft.payslips.find((p) => p.staffId === staffId);
-    const updatedPayslips = activeDraft.payslips.filter((p) => p.staffId !== staffId);
-    if (updatedPayslips.length === 0) {
-      try {
-        await salonService.cancelPayrollRun(activeDraft.id, 'Draft cleared', user);
-      } catch (e) {
-        // ignore
+  const handleRemoveStaffFromDraft = async (draft: PayrollRun, payslip: PayslipRecord) => {
+    try {
+      setActionLoading(true);
+      await salonService.cancelPayslip(payslip.id, 'Excluded from draft', user);
+      const updatedPayslips = draft.payslips.filter((p) => p.id !== payslip.id);
+      if (activeDraft?.id === draft.id) {
+        if (updatedPayslips.length === 0) {
+          setActiveDraft(null);
+          setShowPreviewModal(false);
+        } else {
+          setActiveDraft({
+            ...draft,
+            payslips: updatedPayslips,
+            employeeCount: updatedPayslips.length,
+            totalPayable: updatedPayslips.reduce((s, p) => s + (p.netPayable || 0), 0),
+          });
+        }
       }
-      setActiveDraft(null);
-      setShowPreviewModal(false);
-      toast.success('All employees removed. Draft preview cleared.');
-      return;
+      await loadData();
+      toast.success(`Removed ${payslip.staffName} from draft.`);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to delete draft salary.');
+    } finally {
+      setActionLoading(false);
     }
-
-    if (targetPs && targetPs.id) {
-      try {
-        await salonService.cancelPayslip(targetPs.id, 'Excluded from draft', user);
-      } catch (e) {
-        // ignore
-      }
-    }
-
-    setActiveDraft({
-      ...activeDraft,
-      payslips: updatedPayslips,
-      employeeCount: updatedPayslips.length,
-      totalPayable: updatedPayslips.reduce((s, p) => s + (p.netPayable || 0), 0),
-    });
-    toast.success(`Removed ${targetPs?.staffName || 'employee'} from draft preview.`);
   };
 
   // Reverse Payment
@@ -1586,7 +1596,7 @@ export const PayrollPage: React.FC<PayrollPageProps> = ({ mode = 'GENERATE' }) =
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleRemoveStaffFromDraft(p.staffId)}
+                                onClick={() => handleRemoveStaffFromDraft(run, p)}
                                 disabled={actionLoading}
                                 title={`Delete ${p.staffName} from draft`}
                                 className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
@@ -1993,7 +2003,8 @@ export const PayrollPage: React.FC<PayrollPageProps> = ({ mode = 'GENERATE' }) =
                         <td className="py-2.5 px-2 text-center">
                           <button
                             type="button"
-                            onClick={() => handleRemoveStaffFromDraft(p.staffId)}
+                            onClick={() => handleRemoveStaffFromDraft(activeDraft, p)}
+                            disabled={actionLoading}
                             title={`Exclude ${p.staffName} from draft`}
                             className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
                           >
