@@ -1505,7 +1505,7 @@ export const ServicesPackagesPage: React.FC = () => {
               <Input
                 type="number"
                 min="0"
-                step="50"
+                step="any"
                 value={serviceFormData.price}
                 onChange={(e) =>
                   setServiceFormData({ ...serviceFormData, price: Math.max(0, Number(e.target.value)) })
@@ -1591,7 +1591,7 @@ export const ServicesPackagesPage: React.FC = () => {
                 <Input
                   type="number"
                   min="0"
-                  step="100"
+                  step="any"
                   value={packageFormData.price}
                   onChange={(e) =>
                     setPackageFormData({ ...packageFormData, price: Math.max(0, Number(e.target.value)) })
